@@ -1,0 +1,25 @@
+{
+  "name": "calorias-diarias",
+  "version": "1.0.0",
+  "description": "Aplicación web y Android para registrar comidas y calorías diarias",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test tests/store.test.js tests/mvpLogic.test.mjs",
+    "prepare:web": "vite build",
+    "cap:sync": "vite build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

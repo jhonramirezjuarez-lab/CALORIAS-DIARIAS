@@ -1,0 +1,8 @@
+{
+  "appId": "com.caloriasdiarias.app",
+  "appName": "Calorías Diarias",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

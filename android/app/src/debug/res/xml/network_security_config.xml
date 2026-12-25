@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Solo compilaciones DEBUG: permite probar contra FastAPI local/LAN (ej. 10.0.2.2:8000 o 192.168.x.x:8000).
+         Las compilaciones RELEASE mantienen HTTPS obligatorio. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
