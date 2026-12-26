@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#131822" id="meta-theme-color">
+  <title>Calorías Diarias — MVP México/LATAM</title>
+  <script type="module" crossorigin src="/assets/index-BOI1M6Hj.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-BDBuj2TE.css">
+</head>
+<body>
+  <!-- Overlay visible únicamente durante BarcodeScanner.startScan() en WebView -->
+  <div id="scanner-overlay" class="scanner-overlay" hidden>
+    <div class="scanner-hud">
+      <div class="scanner-top">
+        <span class="scanner-title">Apunta al código de barras</span>
+        <button type="button" id="scanner-torch-btn" class="scanner-pill-btn">Linterna</button>
+      </div>
+      <div class="scanner-frame" aria-hidden="true"></div>
+      <button type="button" id="scanner-cancel-btn" class="scanner-cancel-btn">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="app-shell" id="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c2.5 3.2 4 5.8 4 8.5a4 4 0 1 1-8 0c0-1.4.4-2.8 1.2-4.2 1 1 2.1 1.4 2.8 1.4-.4-2-.2-3.9 0-5.7Z"/>
+            <path d="M12 22c4.4 0 8-3.6 8-8 0-2.6-1-5-2.6-6.8"/>
+            <path d="M4 14c0 4.4 3.6 8 8 8"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">Calorías Diarias</h1>
+          <button type="button" id="sync-status-pill" class="sync-pill" title="Sincronizar ahora">
+            <span class="sync-dot"></span>
+            <span id="sync-status-text">Offline-first</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Cambiar tema claro u oscuro" title="Tema claro/oscuro">
+          <span id="theme-icon">◐</span>
+        </button>
+        <button type="button" id="header-goal-btn" class="goal-chip" aria-label="Ver o ajustar meta diaria">
+          <span>Meta: <strong id="header-goal-value">2,000</strong></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: HOY (DIARIO) -->
+    <div id="view-today" class="tab-view">
+      <nav class="date-nav" aria-label="Navegación de fechas">
+        <button type="button" id="prev-day-btn" class="icon-btn" aria-label="Día anterior">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button type="button" id="date-picker-btn" class="date-display-btn" aria-label="Elegir fecha">
+          <span id="selected-date-label">Hoy</span>
+        </button>
+        <input type="date" id="inline-date-input" class="visually-hidden-input" aria-label="Fecha seleccionada">
+        <button type="button" id="next-day-btn" class="icon-btn" aria-label="Día siguiente">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <button type="button" id="open-history-btn" class="history-btn" aria-label="Ver historial">Historial</button>
+      </nav>
+
+      <div id="past-day-banner" class="past-day-banner" hidden>
+        <span id="past-day-text">Consultando día anterior</span>
+        <button type="button" id="back-to-today-btn" class="text-link-btn">Volver a hoy</button>
+      </div>
+
+      <!-- Daily Calories + Macros Summary -->
+      <section class="summary-card" aria-label="Resumen nutricional del día">
+        <div class="summary-metrics">
+          <div>
+            <span class="metric-label">Consumido (estimado)</span>
+            <div class="metric-value-row">
+              <strong id="total-consumed" class="metric-value">0</strong>
+              <span class="metric-unit">kcal</span>
+            </div>
+          </div>
+          <div class="metric-block-right">
+            <span id="remaining-label" class="metric-label">Disponible</span>
+            <div class="metric-value-row">
+              <strong id="remaining-value" class="metric-value metric-remaining">2,000</strong>
+              <span class="metric-unit">kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="calorie-progressbar" class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="0">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div class="progress-footer">
+          <div class="progress-status-wrap">
+            <span id="progress-pct-pill" class="pct-pill">0%</span>
+            <span id="progress-status-text" class="progress-status">de 2,000 kcal</span>
+          </div>
+          <button type="button" id="bmr-pill-btn" class="text-link-btn">Piso BMR</button>
+        </div>
+
+        <!-- Macros -->
+        <div class="macros-grid">
+          <div class="macro-tile">
+            <div class="macro-top"><span>Proteína</span><strong id="macro-protein-val">0/150 g</strong></div>
+            <div class="mini-track"><div id="macro-protein-bar" class="mini-fill fill-protein"></div></div>
+          </div>
+          <div class="macro-tile">
+            <div class="macro-top"><span>Carbs</span><strong id="macro-carbs-val">0/200 g</strong></div>
+            <div class="mini-track"><div id="macro-carbs-bar" class="mini-fill fill-carbs"></div></div>
+          </div>
+          <div class="macro-tile">
+            <div class="macro-top"><span>Grasas</span><strong id="macro-fat-val">0/67 g</strong></div>
+            <div class="mini-track"><div id="macro-fat-bar" class="mini-fill fill-fat"></div></div>
+          </div>
+        </div>
+
+        <div class="micro-strip">
+          <span>Fibra: <strong id="micro-fiber-val">0 g</strong></span>
+          <span>Azúcar añ.: <strong id="micro-sugar-val">0 g</strong></span>
+          <span>Sodio: <strong id="micro-sodium-val">0 mg</strong></span>
+        </div>
+      </section>
+
+      <!-- Hydration Card -->
+      <section class="card hydration-card" aria-label="Hidratación del día">
+        <div class="card-row">
+          <div>
+            <h2 class="card-title-sm">Agua del día</h2>
+            <p id="hydration-pace-text" class="card-sub">Ritmo esperado a esta hora: 0 ml</p>
+          </div>
+          <strong id="hydration-value" class="hydration-kpi">0 / 2,500 ml</strong>
+        </div>
+        <div class="mini-track"><div id="hydration-bar" class="mini-fill fill-water"></div></div>
+        <div class="hydration-actions">
+          <button type="button" class="chip-btn" data-add-water="250">+250 ml</button>
+          <button type="button" class="chip-btn" data-add-water="500">+500 ml</button>
+          <button type="button" class="chip-btn" data-add-water="750">+750 ml</button>
+        </div>
+      </section>
+
+      <!-- Quick Entry Shortcuts (<30-60s) -->
+      <section class="quick-strip" aria-label="Métodos rápidos de registro">
+        <button type="button" class="quick-btn" data-open-log-tab="photo">
+          <span class="q-ico">📷</span><span>Foto IA</span>
+        </button>
+        <button type="button" class="quick-btn" data-open-log-tab="barcode">
+          <span class="q-ico">║▌</span><span>Barras</span>
+        </button>
+        <button type="button" class="quick-btn" data-open-log-tab="voice">
+          <span class="q-ico">🎙</span><span>Voz/Texto</span>
+        </button>
+        <button type="button" class="quick-btn" data-open-log-tab="search">
+          <span class="q-ico">⌕</span><span>Buscar</span>
+        </button>
+        <button type="button" id="quick-copy-yesterday-btn" class="quick-btn">
+          <span class="q-ico">⟲</span><span>Ayer</span>
+        </button>
+      </section>
+
+      <!-- Meals List -->
+      <section class="meals-section">
+        <div class="section-header">
+          <h2 class="section-title">Comidas del día</h2>
+          <span id="meals-count-badge" class="count-badge">0 registros</span>
+        </div>
+        <div id="empty-day-card" class="empty-state" hidden>
+          <p class="empty-title">Sin comidas registradas</p>
+          <p class="empty-desc">Usa Foto IA, código de barras, voz/texto o búsqueda para registrar en menos de 60 segundos.</p>
+        </div>
+        <div id="categories-container" class="categories-list"></div>
+      </section>
+
+      <p class="inline-disclaimer">Esta aplicación no es un dispositivo médico. Las estimaciones nutricionales son orientativas.</p>
+    </div>
+
+    <!-- VIEW 2: PROGRESO -->
+    <div id="view-progress" class="tab-view" hidden>
+      <section class="card">
+        <h2 class="section-title">Registro de peso</h2>
+        <p class="card-sub">La tendencia suavizada (promedio móvil 7 y 14 días) ayuda a ver el avance real sin ruido diario.</p>
+        <form id="weight-form" class="weight-form">
+          <input type="date" id="weight-date-input" class="form-input" required>
+          <input type="number" id="weight-kg-input" class="form-input" placeholder="Ej. 74.5 kg" step="0.1" min="25" max="350" required>
+          <button type="submit" class="btn-primary">Guardar</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <span class="metric-label">Último peso</span>
+            <strong id="kpi-weight-latest" class="kpi-val">—</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="metric-label">Prom. 7 días</span>
+            <strong id="kpi-weight-7d" class="kpi-val accent-text">—</strong>
+          </div>
+          <div class="kpi-box">
+            <span class="metric-label">Prom. 14 días</span>
+            <strong id="kpi-weight-14d" class="kpi-val">—</strong>
+          </div>
+        </div>
+        <div id="weight-chart-wrap" class="chart-wrap">
+          <p class="card-sub">Registra al menos 2 días de peso para visualizar la línea de tendencia suavizada.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title">Historial de pesajes</h2>
+          <span id="weight-count-badge" class="count-badge">0 días</span>
+        </div>
+        <div id="weight-history-list" class="simple-list"></div>
+      </section>
+
+      <p class="inline-disclaimer">Esta aplicación no es un dispositivo médico. Las tendencias son orientativas.</p>
+    </div>
+
+    <!-- VIEW 3: AJUSTES / CUENTA / CUMPLIMIENTO -->
+    <div id="view-settings" class="tab-view" hidden>
+      <section class="card">
+        <h2 class="section-title">Apariencia</h2>
+        <div class="mode-switch">
+          <button type="button" class="mode-tab" data-set-theme="dark">Oscuro (Oxford)</button>
+          <button type="button" class="mode-tab" data-set-theme="light">Claro</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">Conexión API FastAPI</h2>
+        <p class="card-sub">En modo offline la app guarda todo localmente en IndexedDB y sincroniza al reconectar.</p>
+        <div class="form-group">
+          <label for="api-url-input" class="form-label">URL del backend</label>
+          <input type="url" id="api-url-input" class="form-input" placeholder="http://127.0.0.1:8000">
+        </div>
+        <div class="preset-chips">
+          <button type="button" class="preset-chip" data-api-preset="http://127.0.0.1:8000">Local Web</button>
+          <button type="button" class="preset-chip" data-api-preset="http://10.0.2.2:8000">Emulador Android</button>
+        </div>
+        <div class="settings-btn-row">
+          <button type="button" id="save-api-url-btn" class="btn-secondary">Guardar URL</button>
+          <button type="button" id="force-sync-btn" class="btn-primary">Probar y sincronizar</button>
+        </div>
+        <p id="api-test-status" class="card-sub" style="margin-top:8px;"></p>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">Objetivos (Mifflin-St Jeor + piso BMR)</h2>
+        <p class="card-sub">Nunca se asigna una meta diaria por debajo de tu gasto metabólico basal estimado (BMR).</p>
+        <form id="settings-goals-form">
+          <div class="two-col">
+            <div class="form-group">
+              <label for="sg-sex" class="form-label">Sexo (fórmula)</label>
+              <select id="sg-sex" class="form-input">
+                <option value="male">Hombre</option>
+                <option value="female">Mujer</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="sg-birth" class="form-label">Nacimiento</label>
+              <input type="date" id="sg-birth" class="form-input" required>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label for="sg-height" class="form-label">Estatura (cm)</label>
+              <input type="number" id="sg-height" class="form-input" min="90" max="250" required>
+            </div>
+            <div class="form-group">
+              <label for="sg-weight" class="form-label">Peso actual (kg)</label>
+              <input type="number" id="sg-weight" class="form-input" step="0.1" min="25" max="350" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="sg-activity" class="form-label">Nivel de actividad</label>
+            <select id="sg-activity" class="form-input">
+              <option value="sedentary">Sedentario</option>
+              <option value="light">Ligero (1–3 días/sem)</option>
+              <option value="moderate">Moderado (3–5 días/sem)</option>
+              <option value="active">Activo (6–7 días/sem)</option>
+              <option value="very_active">Muy activo</option>
+            </select>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label for="sg-goal" class="form-label">Objetivo</label>
+              <select id="sg-goal" class="form-input">
+                <option value="lose">Déficit moderado</option>
+                <option value="maintain">Mantener</option>
+                <option value="gain">Superávit moderado</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="sg-water" class="form-label">Agua diaria (ml)</label>
+              <input type="number" id="sg-water" class="form-input" min="500" max="8000" step="100" value="2500">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="sg-manual" class="form-label">Meta manual opcional (kcal, ≥ BMR)</label>
+            <input type="number" id="sg-manual" class="form-input" placeholder="Dejar vacío para cálculo automático">
+          </div>
+          <div id="sg-safety-note" class="info-banner" hidden></div>
+          <button type="submit" class="btn-primary full-w">Recalcular y guardar objetivos</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title">Mis platos y recetas</h2>
+          <button type="button" id="open-recipe-modal-btn" class="inline-pill-btn">+ Nueva receta</button>
+        </div>
+        <div id="recipes-list" class="simple-list"></div>
+      </section>
+
+      <section class="card">
+        <h2 class="section-title">Privacidad y cumplimiento (NLFPDPPP 2025)</h2>
+        <p class="card-sub">Consentimientos otorgados (versión <strong id="policy-version-label">2026-12-v1</strong>). Las APIs de IA operan en <em>paid tier</em> sin entrenamiento.</p>
+        <p class="card-sub">URL pública de borrado: <a id="delete-account-public-link" href="http://127.0.0.1:8000/delete-account" target="_blank" rel="noopener" class="text-link-btn">/delete-account</a></p>
+        <button type="button" id="delete-account-btn" class="btn-danger full-w">Eliminar mi cuenta y todos mis datos</button>
+        <p class="inline-disclaimer" style="margin-top:10px;">Esta aplicación no es un dispositivo médico. Las estimaciones nutricionales son orientativas y no sustituyen la valoración de un profesional de la salud.</p>
+      </section>
+    </div>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button type="button" class="nav-tab is-active" data-nav-view="today">
+        <span>Hoy</span>
+      </button>
+      <button type="button" id="fab-add-meal-btn" class="fab-btn" aria-label="Registrar comida">+</button>
+      <button type="button" class="nav-tab" data-nav-view="progress">
+        <span>Progreso</span>
+      </button>
+      <button type="button" class="nav-tab" data-nav-view="settings">
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast -->
+  <div id="app-toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-message"></span>
+    <button type="button" id="toast-action-btn" class="toast-action" hidden>Deshacer</button>
+  </div>
+
+  <!-- MODAL: ONBOARDING & CONSENTIMIENTO NLFPDPPP 2025 (BLOQUEANTE DÍA 1) -->
+  <div id="onboarding-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true" aria-labelledby="onb-title">
+      <h2 id="onb-title" class="modal-title">Bienvenido a Calorías Diarias</h2>
+      <p class="card-sub">Registro en segundos con confirmación editable en 2 toques (porción + grasas ocultas). Nunca "precisión de laboratorio por foto".</p>
+
+      <form id="onboarding-form">
+        <div class="two-col">
+          <div class="form-group">
+            <label for="onb-sex" class="form-label">Sexo (Mifflin-St Jeor)</label>
+            <select id="onb-sex" class="form-input">
+              <option value="male">Hombre</option>
+              <option value="female">Mujer</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="onb-birth" class="form-label">Fecha de nacimiento</label>
+            <input type="date" id="onb-birth" class="form-input" value="1995-06-15" required>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label for="onb-height" class="form-label">Estatura (cm)</label>
+            <input type="number" id="onb-height" class="form-input" value="170" min="90" max="250" required>
+          </div>
+          <div class="form-group">
+            <label for="onb-weight" class="form-label">Peso actual (kg)</label>
+            <input type="number" id="onb-weight" class="form-input" value="72" step="0.1" min="25" max="350" required>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="form-group">
+            <label for="onb-activity" class="form-label">Actividad</label>
+            <select id="onb-activity" class="form-input">
+              <option value="sedentary">Sedentario</option>
+              <option value="light" selected>Ligero</option>
+              <option value="moderate">Moderado</option>
+              <option value="active">Activo</option>
+              <option value="very_active">Muy activo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="onb-goal" class="form-label">Meta</label>
+            <select id="onb-goal" class="form-input">
+              <option value="lose">Déficit moderado</option>
+              <option value="maintain" selected>Mantener</option>
+              <option value="gain">Superávit moderado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="consent-box">
+          <p class="form-label" style="margin-bottom:8px;">Consentimiento expreso (NLFPDPPP 2025 — SABG)</p>
+          <label class="check-row">
+            <input type="checkbox" id="consent-privacy" required>
+            <span>Acepto el aviso de privacidad (versión 2026-12-v1) y el derecho a borrado real en /delete-account.</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="consent-health" required>
+            <span>Autorizo expresamente el tratamiento de mis datos sensibles de salud y nutrición para calcular mis metas y diario.</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="consent-ai" required>
+            <span>Entiendo que foto/voz/texto se procesan en APIs de IA <em>paid tier</em> sin entrenamiento de modelos y que el cálculo final es determinista.</span>
+          </label>
+        </div>
+
+        <p class="inline-disclaimer" style="margin:8px 0 12px;">Esta aplicación no es un dispositivo médico.</p>
+        <p id="onb-error" class="form-error" hidden></p>
+        <button type="submit" class="btn-primary full-w">Comenzar con mis metas</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRO RÁPIDO MULTIMÉTODO -->
+  <div id="log-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true" aria-labelledby="log-modal-title">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h2 id="log-modal-title" class="modal-title">Registrar comida</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="log-modal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="log-tabs" role="tablist">
+        <button type="button" class="log-tab is-active" data-log-tab="search">Buscar</button>
+        <button type="button" class="log-tab" data-log-tab="photo">Foto IA</button>
+        <button type="button" class="log-tab" data-log-tab="barcode">Barras</button>
+        <button type="button" class="log-tab" data-log-tab="voice">Voz/Texto</button>
+        <button type="button" class="log-tab" data-log-tab="manual">Manual</button>
+      </div>
+
+      <div class="form-group">
+        <span class="form-label">Categoría</span>
+        <div class="category-selector-4" role="radiogroup">
+          <label class="cat-option"><input type="radio" name="log-category" value="desayuno"><span class="cat-pill">Desayuno</span></label>
+          <label class="cat-option"><input type="radio" name="log-category" value="comida" checked><span class="cat-pill">Comida</span></label>
+          <label class="cat-option"><input type="radio" name="log-category" value="cena"><span class="cat-pill">Cena</span></label>
+          <label class="cat-option"><input type="radio" name="log-category" value="snack"><span class="cat-pill">Snack</span></label>
+        </div>
+      </div>
+
+      <!-- TAB: BUSCAR / RECIENTES / FAVORITOS / RECETAS -->
+      <div id="log-panel-search" class="log-panel">
+        <div class="form-group">
+          <input type="search" id="catalog-search-input" class="form-input" placeholder="Buscar (ej. taco al pastor, palta, horchata...)">
+        </div>
+        <div id="catalog-search-results" class="search-results"></div>
+        <div class="quick-subhead">
+          <span class="form-label">Recientes, favoritos y Mis platos</span>
+          <button type="button" id="modal-copy-yesterday-btn" class="inline-pill-btn">Copiar ayer</button>
+        </div>
+        <div id="quick-picks-list" class="search-results"></div>
+      </div>
+
+      <!-- TAB: FOTO IA -->
+      <div id="log-panel-photo" class="log-panel" hidden>
+        <p class="card-sub">La foto se comprime en tu celular antes de enviarla. El modelo solo identifica alimentos y porciones; el cálculo es determinista y siempre editable.</p>
+        <div class="form-group">
+          <label for="photo-hints-input" class="form-label">Contexto opcional (separado por |)</label>
+          <input type="text" id="photo-hints-input" class="form-input" placeholder="Ej. sin tortilla | leche light">
+        </div>
+        <div id="photo-preview-wrap" class="photo-preview-wrap" hidden>
+          <img id="photo-preview-img" alt="Vista previa de comida">
+          <span id="photo-size-label" class="card-sub"></span>
+        </div>
+        <div class="two-col" style="margin-top:10px;">
+          <button type="button" id="take-photo-btn" class="btn-secondary">Tomar / elegir foto</button>
+          <button type="button" id="analyze-photo-btn" class="btn-primary" disabled>Analizar foto</button>
+        </div>
+        <p id="photo-status-text" class="card-sub" style="margin-top:8px;"></p>
+      </div>
+
+      <!-- TAB: CÓDIGO DE BARRAS + SALTO A OCR -->
+      <div id="log-panel-barcode" class="log-panel" hidden>
+        <button type="button" id="scan-barcode-btn" class="btn-primary full-w" style="margin-bottom:10px;">Abrir escáner nativo (ML Kit)</button>
+        <div class="barcode-manual-row">
+          <input type="text" id="barcode-manual-input" class="form-input" placeholder="O escribe código EAN/UPC (ej. 7501055300075)">
+          <button type="button" id="lookup-barcode-btn" class="btn-secondary">Buscar</button>
+        </div>
+        <p id="barcode-status-text" class="card-sub" style="margin-top:8px;"></p>
+        <div id="ocr-fallback-box" class="ocr-box" hidden>
+          <h3 class="card-title-sm">Código no encontrado — Alta rápida por etiqueta (OCR)</h3>
+          <form id="ocr-form">
+            <input type="hidden" id="ocr-barcode-val">
+            <div class="form-group">
+              <label for="ocr-name" class="form-label">Nombre del producto</label>
+              <input type="text" id="ocr-name" class="form-input" required placeholder="Ej. Galletas integrales MX">
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="ocr-kcal" class="form-label">kcal / 100 g</label>
+                <input type="number" id="ocr-kcal" class="form-input" step="0.1" min="0" max="950" required>
+              </div>
+              <div class="form-group">
+                <label for="ocr-protein" class="form-label">Proteína / 100 g</label>
+                <input type="number" id="ocr-protein" class="form-input" step="0.1" value="0">
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="form-group">
+                <label for="ocr-carbs" class="form-label">Carbs / 100 g</label>
+                <input type="number" id="ocr-carbs" class="form-input" step="0.1" value="0">
+              </div>
+              <div class="form-group">
+                <label for="ocr-fat" class="form-label">Grasas / 100 g</label>
+                <input type="number" id="ocr-fat" class="form-input" step="0.1" value="0">
+              </div>
+            </div>
+            <button type="submit" class="btn-primary full-w">Guardar etiqueta OCR y agregar</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- TAB: VOZ / TEXTO NATURAL MX -->
+      <div id="log-panel-voice" class="log-panel" hidden>
+        <p class="card-sub">Describe tu comida en español mexicano. Te mostraremos la tarjeta editable antes de guardar.</p>
+        <div class="form-group">
+          <textarea id="voice-text-input" class="form-input" rows="3" placeholder="Ej. 2 tacos de pastor y un agua de horchata chica"></textarea>
+        </div>
+        <div class="two-col">
+          <button type="button" id="voice-dictate-btn" class="btn-secondary">Dictar (es-MX)</button>
+          <button type="button" id="analyze-text-btn" class="btn-primary">Interpretar comida</button>
+        </div>
+        <p id="voice-status-text" class="card-sub" style="margin-top:8px;"></p>
+      </div>
+
+      <!-- TAB: MANUAL (g / ml / tazas / piezas + cocción) -->
+      <div id="log-panel-manual" class="log-panel" hidden>
+        <form id="manual-meal-form">
+          <input type="hidden" id="manual-edit-id">
+          <input type="hidden" id="manual-food-id">
+          <input type="hidden" id="manual-source-schema" value="manual">
+          <input type="hidden" id="manual-source-badge" value="comunidad">
+
+          <div class="form-group">
+            <label for="manual-name" class="form-label">Nombre del alimento</label>
+            <input type="text" id="manual-name" class="form-input" required placeholder="Ej. Pechuga de pollo">
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label for="manual-qty" class="form-label">Cantidad</label>
+              <input type="number" id="manual-qty" class="form-input" step="any" min="0.1" value="100" required>
+            </div>
+            <div class="form-group">
+              <label for="manual-unit" class="form-label">Unidad</label>
+              <select id="manual-unit" class="form-input">
+                <option value="g">gramos (g)</option>
+                <option value="ml">ml</option>
+                <option value="pieza">pieza</option>
+                <option value="taza">taza</option>
+                <option value="vaso">vaso</option>
+                <option value="cucharada">cucharada</option>
+                <option value="orden">orden</option>
+              </select>
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="form-group">
+              <label for="manual-kcal100" class="form-label">kcal por 100 g/ml</label>
+              <input type="number" id="manual-kcal100" class="form-input" step="0.1" min="0" max="950" required placeholder="165">
+            </div>
+            <div class="form-group">
+              <label for="manual-cooking" class="form-label">Cocción</label>
+              <select id="manual-cooking" class="form-input">
+                <option value="crudo">Crudo</option>
+                <option value="hervido">Hervido</option>
+                <option value="plancha">Plancha</option>
+                <option value="asado">Asado</option>
+                <option value="frito">Frito</option>
+                <option value="otro" selected>Otro</option>
+              </select>
+            </div>
+          </div>
+          <div class="three-col">
+            <div class="form-group"><label for="manual-p100" class="form-label">Prot/100</label><input type="number" id="manual-p100" class="form-input" step="0.1" value="0"></div>
+            <div class="form-group"><label for="manual-c100" class="form-label">Carb/100</label><input type="number" id="manual-c100" class="form-input" step="0.1" value="0"></div>
+            <div class="form-group"><label for="manual-f100" class="form-label">Grasa/100</label><input type="number" id="manual-f100" class="form-input" step="0.1" value="0"></div>
+          </div>
+          <div class="calc-preview-card">
+            <div>
+              <span class="calc-preview-label">Cálculo determinista</span>
+              <span id="manual-calc-sub" class="calc-preview-formula">100 g</span>
+            </div>
+            <strong id="manual-calc-kcal" class="calc-preview-value">0 kcal</strong>
+          </div>
+          <button type="submit" class="btn-primary full-w">Guardar alimento</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TARJETA EDITABLE EN 2 TOQUES (PORCIÓN + GRASAS OCULTAS) -->
+  <div id="editable-card-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true" aria-labelledby="ec-title">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div>
+          <h2 id="ec-title" class="modal-title">Confirma tu comida (2 toques)</h2>
+          <p class="card-sub">Toque 1: ajusta porción · Toque 2: agrega grasas o azúcares ocultos.</p>
+        </div>
+        <button type="button" class="modal-close-btn" data-close-modal="editable-card-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="editable-card-items" class="editable-items-list"></div>
+      <div class="calc-preview-card" style="margin-top:12px;">
+        <div>
+          <span class="calc-preview-label">Total estimado</span>
+          <span id="ec-totals-macros" class="calc-preview-formula">P 0g · C 0g · G 0g</span>
+        </div>
+        <strong id="ec-totals-kcal" class="calc-preview-value">0 kcal</strong>
+      </div>
+      <p class="inline-disclaimer" style="margin-bottom:10px;">Estimación orientativa; no es un dispositivo médico.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" data-close-modal="editable-card-modal">Descartar</button>
+        <button type="button" id="confirm-editable-card-btn" class="btn-primary">Confirmar y guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORIAL -->
+  <div id="history-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet modal-sheet-tall" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h2 id="hist-title" class="modal-title">Días anteriores</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="history-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="history-date-input" class="form-label">Ir a una fecha</label>
+        <input type="date" id="history-date-input" class="form-input">
+      </div>
+      <div id="history-list" class="simple-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVA RECETA ("MIS PLATOS") -->
+  <div id="recipe-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="rec-title">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h2 id="rec-title" class="modal-title">Nueva receta ("Mis platos")</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="recipe-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="recipe-form">
+        <div class="form-group">
+          <label for="rec-name" class="form-label">Nombre del platillo</label>
+          <input type="text" id="rec-name" class="form-input" required placeholder="Ej. Licuado post-entreno">
+        </div>
+        <div class="two-col">
+          <div class="form-group"><label for="rec-servings" class="form-label">Porciones</label><input type="number" id="rec-servings" class="form-input" value="1" min="0.5" step="0.5" required></div>
+          <div class="form-group"><label for="rec-grams" class="form-label">Peso total (g)</label><input type="number" id="rec-grams" class="form-input" value="300" min="1" required></div>
+        </div>
+        <div class="two-col">
+          <div class="form-group"><label for="rec-kcal" class="form-label">kcal totales</label><input type="number" id="rec-kcal" class="form-input" required placeholder="420"></div>
+          <div class="form-group"><label for="rec-prot" class="form-label">Proteína total (g)</label><input type="number" id="rec-prot" class="form-input" value="0" step="0.1"></div>
+        </div>
+        <div class="two-col">
+          <div class="form-group"><label for="rec-carbs" class="form-label">Carbs totales (g)</label><input type="number" id="rec-carbs" class="form-input" value="0" step="0.1"></div>
+          <div class="form-group"><label for="rec-fat" class="form-label">Grasa total (g)</label><input type="number" id="rec-fat" class="form-input" value="0" step="0.1"></div>
+        </div>
+        <button type="submit" class="btn-primary full-w">Guardar receta</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORTAR ERROR EN ALIMENTO -->
+  <div id="report-modal" class="modal-backdrop" hidden>
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="rep-title">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <h2 id="rep-title" class="modal-title">Reportar error en alimento</h2>
+        <button type="button" class="modal-close-btn" data-close-modal="report-modal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="report-form">
+        <input type="hidden" id="rep-schema">
+        <input type="hidden" id="rep-food-id">
+        <p id="rep-food-name" class="card-sub" style="margin-bottom:10px;"></p>
+        <div class="form-group">
+          <label for="rep-reason" class="form-label">Motivo</label>
+          <select id="rep-reason" class="form-input">
+            <option value="wrong_calories">Calorías incorrectas</option>
+            <option value="wrong_macros">Macros incorrectos</option>
+            <option value="wrong_portion">Porción incorrecta</option>
+            <option value="duplicate">Registro duplicado</option>
+            <option value="other">Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="rep-notes" class="form-label">Detalle (opcional)</label>
+          <textarea id="rep-notes" class="form-input" rows="2" placeholder="Indica el valor que viste en la etiqueta"></textarea>
+        </div>
+        <button type="submit" class="btn-primary full-w">Enviar reporte</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
